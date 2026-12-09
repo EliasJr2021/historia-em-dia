@@ -12,6 +12,7 @@ class Event(BaseModel):
     importance: int = Field(ge=1, le=5)
     sensitivity: Literal["baixa", "media", "alta"]
     era: Literal["antiguidade", "medieval", "moderna", "contemporanea"]
+    image_brief: str = Field(default="", max_length=400)
 
 
 class Other(BaseModel):
@@ -58,6 +59,10 @@ CAROUSEL_SCHEMA = {
                     "importance": {"type": "integer", "minimum": 1, "maximum": 5},
                     "sensitivity": {"type": "string", "enum": ["baixa", "media", "alta"]},
                     "era": {"type": "string", "enum": ERAS},
+                    "image_brief": {"type": "string", "description": (
+                        "Cena que ilustra o fato, em inglês, 1 ou 2 frases (até 300 caracteres), só com o que o texto "
+                        "sustenta. Sem texto na imagem, sem logotipos, sem pessoas reais identificáveis. Em fatos de "
+                        "sensibilidade alta, cena simbólica e não gráfica.")},
                 },
                 "required": ["year", "title", "summary", "importance", "sensitivity", "era"],
             },

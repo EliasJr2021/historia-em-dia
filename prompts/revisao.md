@@ -7,6 +7,7 @@ Critérios
 4. Direitos de terceiros: sem cópia de trechos longos, letras ou obras protegidas.
 5. Imagem de capa: reter se mostrar corpos, sangue, violência explícita, nudez, símbolos de ódio usados de forma positiva, marcas ou logotipos de terceiros em destaque ou conteúdo que possa ser tomado por registro real quando é ilustração.
 6. Limites: títulos até 60 caracteres, resumos até 260.
+7. `image_brief` de cada fato: coerente com o texto do slide, sem informação nova, sem pedir texto, logotipos ou pessoas reais e simbólico (não gráfico) em temas sensíveis.
 
 Resultado
 - "ok": pode publicar como está.

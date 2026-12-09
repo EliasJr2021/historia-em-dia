@@ -143,7 +143,7 @@ def slide_cover(c: Carousel, plan: Plan, cover: Image.Image | None) -> Image.Ima
     return im
 
 
-def slide_event(e, idx: int, total: int) -> Image.Image:
+def _event_text(e, idx: int, total: int) -> Image.Image:
     color, label = ERA[e.era]
     im, d = base()
     d.rectangle([0, 0, 16, H], fill=color)
@@ -169,6 +169,52 @@ def slide_event(e, idx: int, total: int) -> Image.Image:
     draw_lines(d, M, y, sl, sf, slh, (222, 226, 234))
     footer(d, idx, total)
     return im
+
+
+def _paste_photo(im: Image.Image, image: Image.Image, y: int, h: int, color) -> int:
+    """Cola a imagem do tópico (recorte 'cover' com cantos arredondados) e devolve a posição inferior."""
+    iw = W - 2 * M
+    photo = rounded(ImageOps.fit(image.convert("RGB"), (iw, h), Image.LANCZOS, centering=(0.5, 0.4)), 28)
+    im.paste(photo, (M, y), photo)
+    ImageDraw.Draw(im).rounded_rectangle([M, y, M + iw, y + h], radius=28, outline=color, width=3)
+    return y + h
+
+
+def _event_with_image(e, image: Image.Image, idx: int, total: int) -> Image.Image | None:
+    """Slide de fato com imagem no topo. Reduz a imagem até o texto caber; devolve None se não couber."""
+    color, label = ERA[e.era]
+    for img_h in (560, 520, 480, 440, 400, 360, 330):
+        im, d = base()
+        d.rectangle([0, 0, 16, H], fill=color)
+        y = M
+        cf = lato_b(28)
+        cw = int(d.textlength(label, font=cf)) + 44
+        d.rounded_rectangle([M, y, M + cw, y + 52], radius=26, fill=color)
+        d.text((M + 22, y + 26), label, font=cf, fill=(13, 22, 38), anchor="lm")
+        y = _paste_photo(im, image, y + 52 + 24, img_h, color) + 24
+        yf, _, _ = fit(d, e.year, anton, W - 2 * M, 140, 120, 70, spacing=1.0, max_lines=1)
+        bbox = d.textbbox((M, y), e.year, font=yf, anchor="la")
+        d.text((M, y), e.year, font=yf, fill=color, anchor="la")
+        y = bbox[3] + 20
+        tf, tl, tlh = fit(d, e.title, lato_k, W - 2 * M, 150, 52, 38, spacing=1.2, max_lines=2)
+        y = draw_lines(d, M, y, tl, tf, tlh, INK) + 14
+        d.rectangle([M, y, M + 120, y + 6], fill=color)
+        y += 6 + 24
+        avail = (H - 130) - y
+        sf, sl, slh = fit(d, e.summary, lato, W - 2 * M, avail, 40, 30, spacing=1.34)
+        if len(sl) * slh <= avail:
+            draw_lines(d, M, y, sl, sf, slh, (222, 226, 234))
+            footer(d, idx, total)
+            return im
+    return None
+
+
+def slide_event(e, idx: int, total: int, image: Image.Image | None = None) -> Image.Image:
+    if image is not None:
+        out = _event_with_image(e, image, idx, total)
+        if out is not None:
+            return out
+    return _event_text(e, idx, total)
 
 
 def slide_others(plan: Plan, idx: int, total: int) -> Image.Image:
@@ -231,7 +277,20 @@ def slide_closing(c: Carousel, idx: int, total: int) -> Image.Image:
     return im
 
 
-def build_slides(c: Carousel, plan: Plan, cover_bytes: bytes | None) -> list[Image.Image]:
+def _load_image(data: bytes | None) -> Image.Image | None:
+    if not data:
+        return None
+    try:
+        im = Image.open(io.BytesIO(data))
+        im.load()
+        return im.convert("RGB")
+    except Exception as e:  # noqa: BLE001
+        print(f"[render] imagem de tópico ilegível, slide ficará só com texto: {e}")
+        return None
+
+
+def build_slides(c: Carousel, plan: Plan, cover_bytes: bytes | None,
+                 images: dict[int, bytes] | None = None) -> list[Image.Image]:
     cover = None
     if cover_bytes:
         try:
@@ -241,8 +300,9 @@ def build_slides(c: Carousel, plan: Plan, cover_bytes: bytes | None) -> list[Ima
             print(f"[render] capa ilegível, usando capa tipográfica: {e}")
     slides = [slide_cover(c, plan, cover)]
     n = plan.total_slides
+    imgs = {k: _load_image(v) for k, v in (images or {}).items()}
     for i, e in enumerate(plan.main, start=2):
-        slides.append(slide_event(e, i, n))
+        slides.append(slide_event(e, i, n, imgs.get(i - 2)))
     if plan.others:
         slides.append(slide_others(plan, len(slides) + 1, n))
     slides.append(slide_closing(c, len(slides) + 1, n))
